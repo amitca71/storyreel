@@ -12,9 +12,9 @@ short_description: Animated episodes from your own narration with Wan
 # Storyreel on Hugging Face (Docker)
 
 This is the Docker version, for accounts where Docker Spaces are available. The free version
-(Gradio SDK) is in [deploy/huggingface](https://github.com/sapno777/storyreel/tree/main/deploy/huggingface).
+(Gradio SDK) is in [deploy/huggingface](https://github.com/sapano777/storyreel/tree/main/deploy/huggingface).
 
-[Storyreel](https://github.com/sapno777/storyreel) makes animated episodes from your own
+[Storyreel](https://github.com/sapano777/storyreel) makes animated episodes from your own
 narration with Alibaba's Wan video model. This Space runs the Storyreel app in your browser: nothing
 to install. You use your own Alibaba Model Studio key and pay Alibaba for the videos you make.
 

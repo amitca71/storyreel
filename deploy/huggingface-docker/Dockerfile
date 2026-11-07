@@ -14,11 +14,11 @@ ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1
 
-# The version to install: a branch or tag of github.com/sapno777/storyreel. To update the
+# The version to install: a branch or tag of github.com/sapano777/storyreel. To update the
 # Space to the newest version: Settings > Factory rebuild.
 ARG STORYREEL_REF=main
 RUN pip install --no-cache-dir --user \
-    "storyreel[whisper] @ git+https://github.com/sapno777/storyreel@${STORYREEL_REF}"
+    "storyreel[whisper] @ git+https://github.com/sapano777/storyreel@${STORYREEL_REF}"
 
 WORKDIR /home/user
 EXPOSE 7860

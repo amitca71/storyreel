@@ -1,7 +1,7 @@
 #!/bin/sh
 # Storyreel installer for macOS and Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/sapno777/storyreel/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/sapano777/storyreel/main/install.sh | sh
 #
 # Everything goes into ~/.storyreel (nothing needs admin rights): a Python environment for
 # Storyreel (on the computer's Python, or a private one it downloads: it asks once), ffmpeg if it's
@@ -11,7 +11,7 @@ set -eu
 HOME_DIR="${STORYREEL_HOME:-$HOME/.storyreel}"
 BIN="$HOME_DIR/bin"
 VENV="$HOME_DIR/venv"
-SOURCE="${STORYREEL_SOURCE:-https://github.com/sapno777/storyreel/archive/refs/heads/main.zip}"  # no git needed
+SOURCE="${STORYREEL_SOURCE:-https://github.com/sapano777/storyreel/archive/refs/heads/main.zip}"  # no git needed
 
 say() { printf '%s\n' "$*"; }
 fail() { printf '\nStoryreel installer: %s\n' "$*" >&2; exit 1; }
