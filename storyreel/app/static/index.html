@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<meta name="hosted" content="__HOSTED__">
+<title>Storyreel</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <a href="#/" class="brand">Storyreel</a> <span class="small muted" id="version"></span>
+  <button type="button" id="reload" class="small" title="Start Storyreel again: the newest installed version, and every file and setting read afresh. (Cmd+R refreshes only the page.)">↻ Reload</button>
+  <nav id="crumbs" aria-label="Where you are"></nav>
+  <button type="button" id="git-save" class="small" hidden title="Keep the changes made in the app on GitHub">☁ Save to GitHub</button>
+  <button type="button" id="assistant-open" class="small" aria-controls="assistant" aria-expanded="false" title="A chat that builds the film with you: the characters, the photos, the episodes and the shots">💬 Assistant · עוזר</button>
+</header>
+<main id="view" tabindex="-1"></main>
+<aside id="assistant" aria-label="Assistant" hidden>
+  <div class="as-head">
+    <strong>💬 Assistant · עוזר</strong>
+    <button type="button" id="as-reset" class="small" title="Start a new conversation (the film's files stay)">New chat · שיחה חדשה</button>
+    <button type="button" id="as-close" class="small" aria-label="Close">✕</button>
+  </div>
+  <div id="as-log" role="log" aria-live="polite"></div>
+  <div id="as-files" class="row small"></div>
+  <form id="as-form" class="as-form">
+    <label for="as-text" class="visually-hidden">Message</label>
+    <textarea id="as-text" dir="auto" rows="2" placeholder="Tell me about your film, or paste a photo… · ספרו לי על הסרט, או הדביקו תמונה…"></textarea>
+    <div class="row">
+      <label class="button small as-attach" title="A photo of someone in the film, a recording or a song">📎 Photo or audio · תמונה או הקלטה
+        <input type="file" id="as-file" accept="image/*,audio/*,.srt,.vtt,.m4a" multiple hidden></label>
+      <button type="submit" id="as-send" class="primary">Send · שליחה</button>
+    </div>
+  </form>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

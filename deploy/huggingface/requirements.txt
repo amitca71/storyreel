@@ -1,0 +1,2 @@
+# Storyreel, with transcription. To update the Space to the newest version: Settings > Factory rebuild.
+storyreel[whisper] @ git+https://github.com/sapno777/storyreel@main

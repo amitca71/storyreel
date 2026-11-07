@@ -1,0 +1,29 @@
+# One entry per shot. `storyreel split` writes this from your recording's subtitles,
+# and `storyreel direct` can fill in action/camera for you.
+#
+# mode:
+#   auto     - keyframe if a keyframe image is set, else refs, else text
+#   refs     - cast/location/style images sent as references (best for character consistency)
+#   keyframe - start from your own reference picture (e.g. the one you made with GPT)
+#   chain    - start from the last frame of the previous shot in the same scene
+#   text     - prompt only
+shots:
+  - id: S01
+    scene: 1
+    start: 0.0
+    end: 5.5
+    text: "That night I walked home alone."
+    characters: [me]
+    location: street
+    action: "The narrator walks slowly toward the camera under the streetlight, hands in her coat pockets."
+    camera: "slow push-in"
+  - id: S02
+    scene: 1
+    start: 5.5
+    end: 11.0
+    text: "I didn't know yet that I was being followed."
+    characters: [me]
+    location: street
+    mode: chain
+    action: "She stops and glances over her shoulder; a long shadow stretches across the asphalt behind her."
+    camera: "static medium shot"

@@ -1,0 +1,6 @@
+# Episode settings. Style, characters, locations and API settings come from the series file;
+# anything you add here overrides it for this episode only.
+
+title: "{title}"
+series: {series}
+audio_file: audio/narration.wav   # your recording, if you made one (used by `storyreel export`)

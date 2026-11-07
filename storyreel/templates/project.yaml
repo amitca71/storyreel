@@ -1,0 +1,79 @@
+# Storyreel project: the "show bible" plus settings.
+# Everything here is sent with every shot, because Wan has no memory between calls.
+
+title: "My Film"
+fps: 30            # Wan outputs 30 fps
+ratio: "16:9"      # 16:9, 9:16, 1:1, 4:3, 3:4, 21:9 or adaptive
+prompt_format: prose        # prose = a director's shot description for Wan; labelled = the older list
+character_pictures: main   # main = each character's first picture goes with every shot; all = every picture.
+                           # A shot can choose others in shots.yaml: pictures: {me: [me_profile.png]}
+audio_file: audio/narration.wav   # your recording; goes under the video in the DaVinci timeline
+
+wan:
+  backend: alibaba          # alibaba = real (costs money) | fake = free local test clips
+  # Your API key, workspace ID and region are saved once per computer with `storyreel setup`.
+  # Fill these in only to override them for this project.
+  region: ""                # ap-southeast-1 (Singapore), us-east-1, eu-central-1, ap-northeast-1, cn-beijing, cn-hongkong
+  workspace_id: ""          # from the Model Studio console
+  api_key_env: DASHSCOPE_API_KEY
+  model: wan3.0-video       # or wan3.0-video-prime (high-speed version)
+  concurrency: 4            # videos generating at the same time
+  poll_seconds: 15
+  max_retries: 2            # failed tasks are not billed, so a retry or two is cheap
+  negative_prompt: "3D render, photorealistic, anime, cartoon exaggeration, text, subtitles, watermark, logo, signs with writing, extra fingers, deformed hands, blurry face, flickering, fast camera movement, jump cuts"
+  prompt_extend: false      # false keeps your prompt exact (better consistency between shots)
+  generate_audio: false     # you use your own recording
+  duration_pad: 0.0         # extra seconds generated past the shot length (Wan rounds up to whole seconds anyway)
+
+passes:
+  draft:                    # cheap pass to find the good take
+    resolution: 480P
+    takes: 1                # one video per shot; ask for more on one shot with --takes 3
+  final:                    # re-render only the picked shots, reusing the picked take's seed
+    resolution: 1080P
+    takes: 1
+    seed_from: draft
+
+pricing:                    # per generated second; check the Model Studio pricing page for your region
+  currency: CNY
+  480P: 0.3                 # US (Virginia), Germany, Japan, Beijing
+  720P: 0.6
+  1080P: 1.2
+  by_region:                # regions that charge more
+    ap-southeast-1: {480P: 0.37471, 720P: 0.74942, 1080P: 1.49884}   # Singapore
+
+budget:
+  max_per_run: 50           # stop submitting new videos once a run would pass this (0 = no limit)
+
+split:
+  min_seconds: 4
+  max_seconds: 10
+
+llm:                        # the AI that writes prompts (`storyreel shot`, `storyreel direct`)
+  # Default: Qwen on your Alibaba Model Studio account, same key and workspace as Wan.
+  # {workspace_id} and {region} are filled in from the wan: section above.
+  base_url: https://{workspace_id}.{region}.maas.aliyuncs.com/compatible-mode/v1
+  model: qwen3.8-max        # any chat model enabled in your Model Studio console (qwen-plus: cheaper, weaker)
+  api_key_env: DASHSCOPE_API_KEY
+  # To use GPT instead: base_url: https://api.openai.com/v1, your GPT model name,
+  # api_key_env: OPENAI_API_KEY (an API key from platform.openai.com).
+
+style:
+  text: >
+    Hand-drawn 2D animation traced from realistic reference: thick ink outlines, flat
+    colour with almost no shading, limited movement, dark silhouettes against warm amber
+    skies, deep blue nights, a quiet, melancholic mood, realistic proportions, cinematic
+    composition, no photorealism, no 3D, no anime.
+  images: []                # e.g. [refs/style/frame1.png] — style reference frames
+  rules: "Keep every character on-model. No text, subtitles or logos on screen."
+
+characters:
+  me:
+    name: The narrator
+    description: "Woman in her 40s, short dark curly hair, olive skin, grey wool coat."
+    images: []              # e.g. [refs/characters/me_front.png, refs/characters/me_profile.png]
+
+locations:
+  street:
+    description: "Empty city street at night, wet asphalt, a single orange streetlight."
+    images: []
