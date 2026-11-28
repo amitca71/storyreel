@@ -31,6 +31,14 @@ class AppError(Exception):
     """A problem to show the person using the app, in plain words."""
 
 
+def _picture_error(e: Exception, text: str) -> str:
+    """A failed picture, in plain words; a content-filter refusal says what to reword."""
+    from .. import ai
+    from ..render import is_content_refusal
+
+    return ai.refusal_message(str(e), text) if is_content_refusal(str(e)) else str(e)
+
+
 def _slug(name: str) -> str:
     name = re.sub(r"[\\/:*?\"<>|]+", " ", (name or "").strip())
     name = re.sub(r"\s+", " ", name).strip(" .")
@@ -295,9 +303,12 @@ class App:
         frames = [folder / str(i) for i in chosen.get("images") or []]
         return (chosen.get("text") or "").strip(), [f for f in frames if f.is_file()][:3]
 
-    def suggest_picture(self, path: str, kind: str, key: str, style: str | None = None) -> dict:
+    def suggest_picture(self, path: str, kind: str, key: str, style: str | None = None,
+                        match_others: bool = True) -> dict:
         """Starts drawing a reference picture for a character or place, in the series' style (or `style`:
-        another of its styles); it's added to its photos when done."""
+        another of its styles); it's added to its photos when done. match_others=False draws from the text
+        alone, without the other characters' pictures as style references: nothing of theirs (a prop, a
+        build, proportions) leaks into the new one."""
         from .. import ai
 
         file = self._bible_file(path)
@@ -311,7 +322,10 @@ class App:
             raise AppError("describe it first (a sentence about how it looks), then ask for a picture")
         style, style_refs = self._picture_style(b, file.parent, style)
         name = item.get("name") or key
-        refs = self._style_references(file.parent, b, group, key) if style_refs is None else style_refs
+        if style_refs is not None:
+            refs = style_refs  # another style: its own frames show the look
+        else:
+            refs = self._style_references(file.parent, b, group, key) if match_others else []
         if kind == "character":
             prompt = ai.character_picture_prompt(style, name, text, with_references=bool(refs))
             rel = Path("refs/characters") / key / f"suggested_{int(time.time())}.png"
@@ -339,7 +353,55 @@ class App:
                 job.log("Done: added to the photos. Keep it, or remove it and ask again.")
                 job.status = "done"
             except Exception as e:
-                job.log(f"error: {e}")
+                job.log(f"error: {_picture_error(e, text)}")
+                job.status = "error"
+
+        threading.Thread(target=run, daemon=True).start()
+        return job.as_dict()
+
+    def picture_from_photo(self, path: str, key: str, photo: str, style: str | None = None) -> dict:
+        """Starts drawing a character from a photo of the real person, in the series' style (or `style`).
+        The drawing becomes the main picture; the photo leaves the character's pictures (it stays in the
+        folder), so only the drawing goes with the shots. The photo goes to Alibaba once, for this picture:
+        the app asks for the person's OK first. About IMAGE_PRICE_USD."""
+        from .. import ai
+
+        file = self._bible_file(path)
+        b = self.bible(path)
+        if key not in b["characters"]:
+            raise AppError(f"no character called {key}")
+        source = (file.parent / str(photo or "")).resolve()
+        if file.parent.resolve() not in source.parents or not source.is_file():
+            raise AppError("that photo isn't in this series' folder: add it first")
+        if source.suffix.lower() not in IMAGE_TYPES:
+            raise AppError("use a .png, .jpg or .webp photo")
+        item = b["characters"][key]
+        name = item.get("name") or key
+        style_text, _ = self._picture_style(b, file.parent, style)
+        looks = item.get("description") or ""
+        prompt = ai.photo_picture_prompt(style_text, name, looks)
+        rel = Path("refs/characters") / key / f"from_photo_{int(time.time())}.png"
+        photo_rel = str(source.relative_to(file.parent.resolve()))
+        job = Job("picture")
+        self.jobs[job.id] = job
+        job.log(f"Drawing {name} from {source.name} (about {ai.IMAGE_PRICE_USD:.2f} USD)…")
+
+        def run() -> None:
+            try:
+                ai.generate_picture(prompt, file.parent / rel, portrait=True, references=[source],
+                                    negative=ai.picture_negative(style_text))
+                data = load_yaml(file)
+                entry = data["characters"][key]
+                images = [str(i) for i in entry.get("images") or [] if str(i) != photo_rel]
+                entry["images"] = [str(rel)] + images
+                backup(file)
+                save_yaml(file, data)
+                job.result = {"path": str(rel)}
+                job.log("Done: the drawing is now the main picture. The photo stays in the folder but isn't sent "
+                        "with the shots.")
+                job.status = "done"
+            except Exception as e:
+                job.log(f"error: {_picture_error(e, looks)}")
                 job.status = "error"
 
         threading.Thread(target=run, daemon=True).start()
@@ -383,7 +445,7 @@ class App:
                 job.log(f"Done: {rel.name} is in its place (the old picture is still in the folder).")
                 job.status = "done"
             except Exception as e:  # shown in the app instead of a crash
-                job.log(f"error: {e}")
+                job.log(f"error: {_picture_error(e, change)}")
                 job.status = "error"
 
         threading.Thread(target=run, daemon=True).start()

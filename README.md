@@ -157,7 +157,16 @@ name.
      photos: a face, a profile, the full body. The **main** photo (the first; **Make main** changes
      it) goes with every shot; a shot can choose others. No photo? **Suggest a picture from the
      description** draws one in the series' style on a plain background (about $0.03 each); keep it
-     or ask again.
+     or ask again. Under it: **Draw it in** picks one of the other styles for this picture only
+     (a caricature for one character, say) without changing the series; untick **match the look
+     of the other characters' pictures** to draw from the text alone, so nothing of theirs (a
+     pencil in the hair, a build, proportions) leaks into the new one; and **Draw from a photo of
+     the person** redraws a real person's photo as the character, in the series' style, and makes
+     the drawing the main picture (the photo goes to Alibaba once, so only with that person's OK;
+     only the drawing goes with the shots). When Alibaba's filter refuses the wording of a
+     description, the app says which words usually cause it and what passed instead: "breast"
+     (even "breast pocket"), an exact age with "girl" or "boy", "girl" in a name, and words about
+     the shape of the body. A refused picture isn't charged.
    - **Places:** what each place looks like, with an optional photo.
    - **Style:** the look of every shot in words, rules for every shot, and one or two style frames.
    - **Other styles to try** (Style tab, under the default): more looks for the same series, each with

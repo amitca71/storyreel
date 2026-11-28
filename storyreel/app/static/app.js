@@ -230,6 +230,12 @@ async function bible(q) {
       <div class="row" style="margin-top:6px"><input type="file" accept="image/*" multiple data-upload="${kind}:${esc(key)}" aria-label="Add photos of ${esc(item.name || key)}">
         <button type="button" data-picture="${isChar ? "character" : "location"}:${esc(key)}">Suggest a picture from the description (about $0.03)</button>
         <span class="small muted" data-picture-out="${esc(key)}"></span></div>
+      <div class="row small" style="margin-top:6px;gap:14px">
+        ${Object.keys(state.styles).length ? `<label style="margin:0">Draw it in
+          <select data-picture-style="${esc(key)}" style="width:auto"><option value="">the series' style</option>${Object.entries(state.styles).map(([k, st]) => `<option value="${esc(k)}">${esc(st.name || k)}</option>`).join("")}</select></label>` : ""}
+        ${isChar ? `<label style="margin:0" title="Off: drawn from the text alone, so nothing of the other characters (a prop, their build, their proportions) leaks into this one"><input type="checkbox" data-picture-match="${esc(key)}" checked> match the look of the other characters' pictures</label>
+        <label style="margin:0">Draw from a photo of the person (about $0.03) <input type="file" accept="image/*" data-from-photo="${esc(key)}" aria-label="Draw ${esc(item.name || key)} from a photo"></label>` : ""}
+      </div>
     </section>`;
   }
 
@@ -330,12 +336,36 @@ async function bible(q) {
     btn.disabled = true; out.textContent = "saving the description…";
     try {
       await api("POST", "/api/bible", { path: q.path, ...state });  // the picture is drawn from what's written now
-      const job = await api("POST", "/api/picture", { path: q.path, kind, key });
+      const styleSel = form.querySelector(`[data-picture-style="${key}"]`);
+      const match = form.querySelector(`[data-picture-match="${key}"]`);
+      const job = await api("POST", "/api/picture", { path: q.path, kind, key,
+        ...(styleSel ? { style: styleSel.value } : {}), match_others: match ? match.checked : true });
       out.textContent = "drawing… (about half a minute)";
       const done = await waitJob(job.id);
       if (done.status === "done") { toast("Picture added"); bible(q); }
       else { out.innerHTML = `<span class="bad">${esc(done.lines.filter((l) => l.startsWith("error")).pop() || "it didn't work")}</span>`; btn.disabled = false; }
     } catch (e) { fail(e); btn.disabled = false; out.textContent = ""; }
+  }));
+
+  // A character drawn from a photo of the real person: the photo goes to Alibaba once, so ask first.
+  form.querySelectorAll("[data-from-photo]").forEach((inp) => (inp.onchange = async () => {
+    const key = inp.dataset.fromPhoto, file = inp.files[0];
+    if (!file) return;
+    const name = state.characters[key].name || key;
+    if (!confirm(`Send this photo to Alibaba to draw ${name} from it? Do it only if the person in it agreed (and a parent, for anyone under 18). Only the drawing goes with the shots.`)) { inp.value = ""; return; }
+    const out = form.querySelector(`[data-picture-out="${key}"]`);
+    const styleSel = form.querySelector(`[data-picture-style="${key}"]`);
+    inp.disabled = true; out.textContent = "adding the photo…";
+    try {
+      const up = await upload(b.folder, "character", key, file);
+      await api("POST", "/api/bible", { path: q.path, ...state });  // drawn from the looks written now
+      const job = await api("POST", "/api/picture-from-photo", { path: q.path, key, photo: up.path,
+        ...(styleSel ? { style: styleSel.value } : {}) });
+      out.textContent = "drawing from the photo… (about half a minute)";
+      const done = await waitJob(job.id);
+      if (done.status === "done") { toast("Drawn from the photo: it's the main picture now"); bible(q); }
+      else { out.innerHTML = `<span class="bad">${esc(done.lines.filter((l) => l.startsWith("error")).pop() || "it didn't work")}</span>`; inp.disabled = false; }
+    } catch (e) { fail(e); inp.disabled = false; out.textContent = ""; }
   }));
 
   const find = document.getElementById("find");

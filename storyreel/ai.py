@@ -244,6 +244,49 @@ STYLE_LEAD = ("Draw a NEW person in exactly the same illustration style as the r
               "the style: do not copy their faces, bodies, clothes or backgrounds. ")
 
 
+# Wording that Alibaba's text filter ("Green net check failed for text") refused in picture prompts, and
+# what passed instead. The filter judges combinations, so these are hints for after a refusal, not a ban list:
+# the same word can pass in one description and fail in another (a boy's "big round belly" passed, a woman's
+# "heavyset" didn't). A refused picture isn't charged.
+PICTURE_RISKS = [
+    (re.compile(r"(?i)\bbreasts?\b"), "the word “breast” (even in “breast pocket”)", "“shirt pocket”"),
+    (re.compile(r"(?i)\b\d{1,2}[- ]years?[- ]old\s+(girl|boy)s?\b"), "an exact age together with “girl” or “boy”",
+     "“a teenage student” (keep the age in the story field, which isn't sent)"),
+    (re.compile(r"(?i)\b(new|little|young)\s+girl\b|\(the\s+[a-z ]*girl\)"), "“girl” in the name or as a label",
+     "the name alone, or “the new student”"),
+    (re.compile(r"(?i)\b(chest|hips|waist|thighs?|upper body|torso|skinny|thin legs|plump|heavyset|curvy|"
+                r"overweight|cleavage|figure)\b"), "words about the shape of the body",
+     "a caricature cue (“drawn as a caricature: legs twice as long as normal”), the clothes (“a tiny cropped "
+     "sweatshirt over very long jeans”), or “looks just like <relative>” so their picture guides the build"),
+]
+
+
+def picture_risks(text: str) -> list[str]:
+    """What in a picture's text Alibaba's filter has refused before, each with wording that passed."""
+    return [f"{what}: try {instead}" for pattern, what, instead in PICTURE_RISKS if pattern.search(text or "")]
+
+
+def refusal_message(error: str, text: str) -> str:
+    """A picture refused by the content filter, explained: what to reword, or how to find it."""
+    hints = picture_risks(text)
+    head = "Alibaba's filter refused the wording of the description (nothing was charged)."
+    if hints:
+        return f"{head} Likely: " + "; ".join(hints) + "."
+    return (f"{head} Try removing one sentence at a time to find the part it objects to; "
+            f"body shapes, exact ages and “girl” are the usual suspects. ({error})")
+
+
+PHOTO_LEAD = ("Redraw the person in the reference photo as a NEW illustration. Keep their face, features, hair and "
+              "expression recognisable, but draw them in this style; never a photograph: ")
+
+
+def photo_picture_prompt(style: str, name: str, looks: str) -> str:
+    """A character drawn from a real person's photo, in the series' style, without the photo's background."""
+    return (f"{PHOTO_LEAD}{drawing_style(style)} Character reference picture of {name}: {looks.strip()} "
+            "Full figure, facing the viewer, alone, on a plain light grey background, with nothing from the "
+            "photo's background and no other people.").strip()
+
+
 def character_picture_prompt(style: str, name: str, looks: str, with_references: bool = False) -> str:
     lead = STYLE_LEAD if with_references else ""
     return (f"{lead}{drawing_style(style)} Character reference picture of {name}: {looks.strip()} "
