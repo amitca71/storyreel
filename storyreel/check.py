@@ -14,13 +14,23 @@ import re
 import requests
 
 from .director import llm_target
+
+
+def _filter_target(project: Project) -> tuple[str, str, str]:
+    """Qwen on Model Studio, whose input goes through a filter close to Wan's, even when another writing
+    AI (Claude, Gemini, OpenAI) writes the prompts: only Alibaba's filter can say what Alibaba refuses."""
+    from . import ai
+
+    if ai.llm_settings()["provider"] != "alibaba":
+        return ai.qwen_target()
+    return llm_target(project)
 from .project import Project, ProjectError, Shot
 from .prompts import build_prompt, build_request, resolve_mode
 from .render import is_content_refusal
 
 
 def refused(project: Project, text: str) -> bool:
-    url, key, model = llm_target(project)
+    url, key, model = _filter_target(project)
     try:
         r = requests.post(
             url,

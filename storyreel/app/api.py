@@ -122,6 +122,7 @@ class App:
         return {"key": masked(s.get("DASHSCOPE_API_KEY", "")), "workspace_id": s.get("WAN_WORKSPACE_ID", ""),
                 "region": s.get("WAN_REGION", ""), "llm_provider": llm["provider"], "llm_model": llm["model"],
                 "openai_key": masked(s.get("OPENAI_API_KEY", "")), "llm_providers": ai.LLM_PROVIDERS,
+                "llm_keys": {p: masked(s.get(env, "")) for p, env in ai.LLM_KEYS.items()},
                 "llm_models": ai.LLM_MODELS, "picture_price": ai.IMAGE_PRICE_USD,
                 "video_keys": {k: masked(s.get(k, "")) for k in VIDEO_KEYS}}
 
@@ -137,6 +138,7 @@ class App:
         save_settings({"DASHSCOPE_API_KEY": data.get("key", ""), "WAN_WORKSPACE_ID": data.get("workspace_id", ""),
                        "WAN_REGION": region, "STORYREEL_LLM_PROVIDER": provider,
                        "STORYREEL_LLM_MODEL": data.get("llm_model", ""), "OPENAI_API_KEY": data.get("openai_key", ""),
+                       **({ai.LLM_KEYS[provider]: data["llm_key"]} if provider in ai.LLM_KEYS and data.get("llm_key") else {}),
                        **{k: (data.get("video_keys") or {}).get(k, "") for k in VIDEO_KEYS}})
         return self.settings()
 

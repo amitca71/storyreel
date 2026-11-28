@@ -132,13 +132,13 @@ async function home(q = {}) {
         </div>
         <label for="region">Region</label><select id="region"><option value="">Choose…</option>${regionOpts}</select>
         <h2 style="margin-top:20px">Writing AI</h2>
-        <p class="muted small">Writes shots, and finds characters and places in a story. Qwen uses the same key as above.</p>
+        <p class="muted small">Writes the shots, finds characters and places in a story, and is the brain of the assistant. Qwen uses the same key as above; Claude and Gemini are stronger writers and directors (Claude Sonnet 5.5 is a good start; Opus 5.5 for the hardest work). <b>Check</b> still asks Qwen, because only Alibaba's filter can say what Wan will refuse.</p>
         <div class="two">
           <div><label for="llmp">Use</label><select id="llmp">${Object.entries(s.llm_providers).map(([k, v]) => `<option value="${k}" ${k === s.llm_provider ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
           <div><label for="llmm">Model</label><input id="llmm" type="text" list="llm-models" value="${esc(s.llm_model)}"><datalist id="llm-models"></datalist></div>
         </div>
-        <div id="oa" ${s.llm_provider === "openai" ? "" : "hidden"}><label for="oakey">OpenAI API key ${s.openai_key ? `<span class="ok">(saved: ${esc(s.openai_key)})</span>` : ""}</label>
-          <input id="oakey" type="password" autocomplete="off" placeholder="${s.openai_key ? "leave empty to keep it" : "sk-…"}"></div>
+        <div id="oa" ${s.llm_provider === "alibaba" ? "hidden" : ""}><label for="oakey" id="oakey-label"></label>
+          <input id="oakey" type="password" autocomplete="off"></div>
         <h2 style="margin-top:20px">Other video models</h2>
         <p class="muted small">Optional. Wan on Model Studio stays the default; an episode can use one of these instead (<b>Video model</b> at the top of its page). Each needs its own account and key.</p>
         <div class="two">${Object.entries({ FAL_KEY: "fal.ai key (Kling, Seedance, Gemini Omni and more)", KLING_API_KEY: "Kling AI API key", GEMINI_API_KEY: "Google Gemini API key" }).map(([k, label]) => `
@@ -180,9 +180,17 @@ async function home(q = {}) {
   const llmp = document.getElementById("llmp"), llmm = document.getElementById("llmm");
   const fillModels = () => (document.getElementById("llm-models").innerHTML = (s.llm_models[llmp.value] || []).map((m) => `<option value="${m}">`).join(""));
   fillModels();
-  llmp.onchange = () => { fillModels(); llmm.value = (s.llm_models[llmp.value] || [""])[0]; document.getElementById("oa").hidden = llmp.value !== "openai"; };
+  const keyNames = { anthropic: "Anthropic API key (Claude Console)", google: "Gemini API key (shared with the Google video model)", openai: "OpenAI API key" };
+  const showKey = () => {
+    const p = llmp.value, saved = (s.llm_keys || {})[p];
+    document.getElementById("oa").hidden = p === "alibaba";
+    document.getElementById("oakey-label").innerHTML = `${esc(keyNames[p] || "API key")} ${saved ? `<span class="ok">(saved: ${esc(saved)})</span>` : ""}`;
+    const k = document.getElementById("oakey"); k.value = ""; k.placeholder = saved ? "leave empty to keep it" : "not set";
+  };
+  showKey();
+  llmp.onchange = () => { fillModels(); llmm.value = (s.llm_models[llmp.value] || [""])[0]; showKey(); };
   const saveSettings = () => api("POST", "/api/settings", { key: document.getElementById("key").value, workspace_id: document.getElementById("wsid").value,
-    region: document.getElementById("region").value, llm_provider: llmp.value, llm_model: llmm.value, openai_key: document.getElementById("oakey").value,
+    region: document.getElementById("region").value, llm_provider: llmp.value, llm_model: llmm.value, llm_key: document.getElementById("oakey").value,
     video_keys: Object.fromEntries([...document.querySelectorAll("[data-video-key]")].map((i) => [i.dataset.videoKey, i.value])) });
   document.getElementById("settings").onsubmit = async (ev) => {
     ev.preventDefault();

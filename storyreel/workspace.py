@@ -17,7 +17,8 @@ from ruamel.yaml import YAML
 from .project import PROJECT_FILE, SHOTS_FILE, ProjectError, user_env_file
 
 SERIES_FILE = "series.yaml"
-SETTING_KEYS = ("DASHSCOPE_API_KEY", "WAN_WORKSPACE_ID", "WAN_REGION", "FAL_KEY", "KLING_API_KEY", "GEMINI_API_KEY")
+SETTING_KEYS = ("DASHSCOPE_API_KEY", "WAN_WORKSPACE_ID", "WAN_REGION", "FAL_KEY", "KLING_API_KEY", "GEMINI_API_KEY",
+                "ANTHROPIC_API_KEY")
 REGIONS = {
     "ap-southeast-1": "Singapore",
     "eu-central-1": "Germany (Frankfurt)",

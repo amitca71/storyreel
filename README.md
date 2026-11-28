@@ -59,7 +59,7 @@ Your films live in `~/Storyreel`. To use another folder, start once with
 `storyreel app --workspace ~/Films`; it's remembered.
 
 On the first visit, paste your API key, workspace ID and region into **Settings**, and choose the
-**writing AI** (Qwen on the same Alibaba account, or OpenAI); **Test the writing AI** checks it.
+**writing AI** (Qwen on the same Alibaba account, Claude, Gemini or OpenAI); **Test the writing AI** checks it.
 The **This computer** box tells you if anything else is missing.
 
 ## Or use it on Hugging Face (nothing to install)
@@ -101,7 +101,12 @@ makes the DaVinci timeline. Everything it does
 appears on the app's pages, where you can change it by hand too.
 
 It runs on the **writing AI in Settings**: by default Qwen on your own Alibaba Model Studio account
-(the same key as Wan), with no outside chat. Reading photos uses the first of Qwen's vision models
+(the same key as Wan), with no outside chat. For a stronger writer and director, choose **Claude**
+(an Anthropic API key from the Claude Console; `claude-sonnet-5-5` is a good start, `claude-opus-5-5`
+for the hardest work) or **Gemini** (a Gemini API key, the same one as the Google video model); the
+assistant, the shot writer and **From a story** all use it. **Check** still asks Qwen, because only
+Alibaba's filter can say what Wan will refuse. Reading photos uses the chosen model with Claude or
+Gemini, and otherwise the first of Qwen's vision models
 that your account and region have (`qwen3-vl-plus`, `qwen3-vl-flash`, `qwen-vl-max`, `qwen-vl-plus`;
 Frankfurt has `qwen3-vl-plus`); `STORYREEL_VISION_MODEL` chooses one.
 

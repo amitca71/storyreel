@@ -162,3 +162,51 @@ def test_video_keys_are_saved_in_settings(tmp_path):
     out = app.save_settings({"video_keys": {"FAL_KEY": "fal-1234567890abcdef", "GEMINI_API_KEY": ""}})
     assert read_settings()["FAL_KEY"] == "fal-1234567890abcdef" and "GEMINI_API_KEY" not in read_settings()
     assert out["video_keys"]["FAL_KEY"].startswith("fal-1") and out["video_keys"]["GEMINI_API_KEY"] == ""
+
+
+def test_claude_and_gemini_write_through_their_compatible_endpoints(monkeypatch):
+    from storyreel import ai
+
+    monkeypatch.setenv("STORYREEL_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    url, key, model = ai.llm_target()
+    assert url == "https://api.anthropic.com/v1/chat/completions" and key == "sk-ant-test"
+    assert model == "claude-sonnet-5-5"
+    sent = {}
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": "OK"}}]}
+
+    monkeypatch.setattr(ai.requests, "post", lambda u, **kw: sent.update(url=u, **kw) or R())
+    assert ai.chat("system", "hi") == "OK" and sent["json"]["max_tokens"] == 16000
+    monkeypatch.setenv("STORYREEL_LLM_PROVIDER", "google")
+    monkeypatch.setenv("GEMINI_API_KEY", "g-test")
+    assert ai.llm_target()[0] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    ai.chat("system", "hi")
+    assert "max_tokens" not in sent["json"]  # only Claude needs it
+
+
+def test_check_still_asks_alibabas_filter_when_claude_writes(project_dir, monkeypatch):
+    from storyreel import check
+
+    monkeypatch.setenv("STORYREEL_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-dash")
+    monkeypatch.setenv("WAN_WORKSPACE_ID", "ws-1")
+    url, key, _ = check._filter_target(Project(project_dir))
+    assert "maas.aliyuncs.com" in url and key == "sk-dash"
+
+
+def test_the_assistant_writes_the_narration_and_picks_a_video_model(tmp_path):
+    from storyreel.app.api import App
+    from storyreel.assistant import Assistant
+
+    app = App(tmp_path / "films")
+    series = app.new_series("S")["path"]
+    ep = app.new_episode("E1", series)["path"]
+    a = Assistant(app)
+    assert a.t_set_script(ep, "שורה אחת.\nשורה שתיים.")["lines"] == 2
+    assert (tmp_path / "films/S/E1/script.txt").read_text(encoding="utf-8").startswith("שורה אחת.")
+    assert a.t_choose_video_model(ep, "fal")["video_model"] == "fal"

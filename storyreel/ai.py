@@ -18,8 +18,17 @@ import requests
 
 from .project import ProjectError, load_dotenv, user_env_file
 
-LLM_PROVIDERS = {"alibaba": "Qwen on your Alibaba Model Studio account", "openai": "OpenAI"}
-LLM_MODELS = {"alibaba": ["qwen3.8-max", "qwen-plus", "qwen-flash"], "openai": ["gpt-4.1-mini", "gpt-4.1"]}
+LLM_PROVIDERS = {"alibaba": "Qwen on your Alibaba Model Studio account", "anthropic": "Claude (Anthropic)",
+                 "google": "Gemini (Google)", "openai": "OpenAI"}
+LLM_MODELS = {"alibaba": ["qwen3.8-max", "qwen-plus", "qwen-flash"],
+              "anthropic": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
+              "google": ["gemini-3.8-flash", "gemini-4-argon"],
+              "openai": ["gpt-4.1-mini", "gpt-4.1"]}
+# The OpenAI-compatible chat endpoint and key of each writing AI other than Qwen (which uses Model Studio).
+LLM_ENDPOINTS = {"anthropic": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "Anthropic (Claude Console)"),
+                 "google": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "Gemini"),
+                 "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY", "OpenAI")}
+LLM_KEYS = {provider: env for provider, (_, env, _) in LLM_ENDPOINTS.items()}
 IMAGE_MODEL = "wan2.6-t2i"  # from text alone
 STYLE_IMAGE_MODEL = "wan2.6-image"  # also takes 1-4 pictures, here to match the series' style
 # What suggested pictures must not be: given as a negative prompt, since "no X" in a prompt tends to bring X.
@@ -75,24 +84,39 @@ def llm_settings() -> dict:
 def llm_target() -> tuple[str, str, str]:
     """(chat completions URL, API key, model) from this computer's settings."""
     s = llm_settings()
-    if s["provider"] == "openai":
-        key = _env("OPENAI_API_KEY")
+    if s["provider"] in LLM_ENDPOINTS:
+        base, env, label = LLM_ENDPOINTS[s["provider"]]
+        key = _env(env)
         if not key:
-            raise ProjectError("no OpenAI API key yet: save it in Settings")
-        base = _env("OPENAI_BASE_URL", "https://api.openai.com/v1")
+            raise ProjectError(f"no {label} API key yet: save it in Settings")
+        if s["provider"] == "openai":
+            base = _env("OPENAI_BASE_URL", base)
         return base.rstrip("/") + "/chat/completions", key, s["model"]
+    return qwen_target(s["model"])
+
+
+def qwen_target(model: str = "") -> tuple[str, str, str]:
+    """Qwen on the Model Studio account: its input goes through the same content filter as Wan's, which
+    is why `storyreel check` always asks it, whichever writing AI is chosen."""
     key = _env("DASHSCOPE_API_KEY")
     if not key:
         raise ProjectError("no Model Studio API key yet: save it in Settings (or run `storyreel setup`)")
-    return alibaba_base() + "/compatible-mode/v1/chat/completions", key, s["model"]
+    return alibaba_base() + "/compatible-mode/v1/chat/completions", key, model or LLM_MODELS["alibaba"][0]
+
+
+def _with_limits(url: str, body: dict) -> dict:
+    """Claude wants a reply length; the other services choose one themselves."""
+    if "api.anthropic.com" in url and "max_tokens" not in body:
+        body["max_tokens"] = 16000
+    return body
 
 
 def chat(system: str, user: str, target: tuple[str, str, str] | None = None, timeout: int = 300) -> str:
     url, key, model = target or llm_target()
     try:
         r = requests.post(url, headers={"Authorization": f"Bearer {key}"}, timeout=timeout,
-                          json={"model": model, "messages": [{"role": "system", "content": system},
-                                                             {"role": "user", "content": user}]})
+                          json=_with_limits(url, {"model": model, "messages": [{"role": "system", "content": system},
+                                                                               {"role": "user", "content": user}]}))
     except requests.RequestException as e:
         raise ProjectError(f"couldn't reach the writing AI: {e}") from e
     if r.status_code >= 400:
@@ -109,7 +133,8 @@ def chat_messages(messages: list[dict], tools: list[dict] | None = None,
     if tools:
         body["tools"] = tools
     try:
-        r = requests.post(url, headers={"Authorization": f"Bearer {key}"}, timeout=timeout, json=body)
+        r = requests.post(url, headers={"Authorization": f"Bearer {key}"}, timeout=timeout,
+                          json=_with_limits(url, body))
     except requests.RequestException as e:
         raise ProjectError(f"couldn't reach the writing AI: {e}") from e
     if r.status_code >= 400:
@@ -120,7 +145,7 @@ def chat_messages(messages: list[dict], tools: list[dict] | None = None,
 # Vision models to try, in order: not every Model Studio region has every model (Frankfurt has
 # qwen3-vl-plus but not qwen-vl-max), so the first one the account has is used, and remembered.
 VISION_MODELS = {"alibaba": ["qwen3-vl-plus", "qwen3-vl-flash", "qwen-vl-max", "qwen-vl-plus"],
-                 "openai": ["gpt-4.1-mini", "gpt-4.1"]}
+                 "anthropic": [], "google": [], "openai": ["gpt-4.1-mini", "gpt-4.1"]}  # Claude, Gemini: the chosen model sees
 _vision_found: dict[str, str] = {}
 
 
@@ -136,11 +161,15 @@ def describe_image(path: Path, question: str, timeout: int = 120) -> str:
     import base64
     import mimetypes
 
-    url, key, _ = llm_target()
+    url, key, model_chosen = llm_target()
     provider = llm_settings()["provider"]
     chosen = _env("STORYREEL_VISION_MODEL")
-    candidates = [chosen] if chosen else ([_vision_found[url]] if url in _vision_found else VISION_MODELS[provider])
     kind = mimetypes.guess_type(Path(path).name)[0] or "image/jpeg"
+    if provider == "anthropic":  # Claude reads pictures itself, through its own Messages API
+        return _claude_sees(key, chosen or model_chosen, kind, base64.b64encode(Path(path).read_bytes()).decode(),
+                            question, timeout)
+    candidates = [chosen] if chosen else ([_vision_found[url]] if url in _vision_found
+                                          else VISION_MODELS[provider] or [model_chosen])
     picture = f"data:{kind};base64," + base64.b64encode(Path(path).read_bytes()).decode()
     message = {"role": "user", "content": [{"type": "image_url", "image_url": {"url": picture}},
                                            {"type": "text", "text": question}]}
@@ -158,6 +187,20 @@ def describe_image(path: Path, question: str, timeout: int = 120) -> str:
     raise ProjectError("no picture-reading model is available on this Model Studio account and region (tried "
                        + ", ".join(candidates) + "). Turn one on in the Model Studio console, or set "
                        "STORYREEL_VISION_MODEL to a vision model you have.")
+
+
+def _claude_sees(key: str, model: str, kind: str, data: str, question: str, timeout: int) -> str:
+    try:
+        r = requests.post("https://api.anthropic.com/v1/messages", timeout=timeout,
+                          headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                          json={"model": model, "max_tokens": 2000, "messages": [{"role": "user", "content": [
+                              {"type": "image", "source": {"type": "base64", "media_type": kind, "data": data}},
+                              {"type": "text", "text": question}]}]})
+    except requests.RequestException as e:
+        raise ProjectError(f"couldn't reach Claude: {e}") from e
+    if r.status_code >= 400:
+        raise ProjectError(f"Claude refused to read the picture: HTTP {r.status_code}: {r.text[:300]}")
+    return "".join(b.get("text", "") for b in r.json().get("content") or [] if b.get("type") == "text")
 
 
 def parse_json(text: str) -> dict:

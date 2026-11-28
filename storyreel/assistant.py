@@ -59,7 +59,9 @@ The job, in order (skip what is already done; use overview/get_bible/get_episode
    episode that uses a realistic style, its realistic one). Photos of real people go to
    the video model only with the person's OK and only of people who agreed: ask once per family.
    A clear face photo of one person alone works best.
-4. An episode (new_episode in the series), then its recording or song: when an audio file is
+4. An episode (new_episode in the series). If the person has a story but no text to read yet, write
+   the narration with them (set_script): short sentences, one per line, about one shot each,
+   in their language; they record it and attach it. Then its recording or song: when an audio file is
    attached, add_recording. split_recording turns a narration recording (or an .srt) into shots.
    For a song with no words, make the shots yourself with set_shots: 4-10 seconds each, back to back.
 5. The shots (set_shots / update_shots): for each shot write "instruction" (what happens, briefly, in
@@ -85,6 +87,9 @@ The job, in order (skip what is already done; use overview/get_bible/get_episode
    lists "problems" (a shot names a character or place the series doesn't have), fix them first:
    add the missing one with set_character / set_location, or change that shot's characters.
 6. Price: price_episode shows what a run costs. Drafts (480P) are cheap; make them first.
+   Video model: Wan on Model Studio is the default; choose_video_model switches an episode to fal.ai
+   (Kling 4.0 by default), Kling, or Google Gemini Omni Flash, when the person wants to compare or
+   Wan struggles (keeping a character the same, a refused shot). Each model keeps its own videos.
 7. Videos cost real money. You can't start them: propose_render shows the person the price with an
    Approve button. Same for suggest_picture (a drawn picture of a character or place).
    Never say a video is being made unless the person approved it.
@@ -123,6 +128,15 @@ TOOLS = [
            "name": {"type": "string", "description": "the other style's name, shown to the person"}}, ["path"]),
     _tool("choose_style", "Which style an episode uses: the key of one of its series' styles, or \"\" for the default.",
           {"path": _PATH, "key": _S}, ["path", "key"]),
+    _tool("choose_video_model", "Which video model an episode uses: alibaba (Wan, the default), fal (fal.ai: "
+          "Kling 4.0, Seedance 2.5 or Gemini Omni Flash), kling, google (Gemini Omni Flash), or fake (free "
+          "practice clips). Each model keeps its own videos and picks and has its own prices; its key must be "
+          "saved in Settings.",
+          {"path": _PATH, "backend": {"type": "string", "enum": ["alibaba", "fal", "kling", "google", "fake"]}},
+          ["path", "backend"]),
+    _tool("set_script", "Write an episode's narration text (script.txt): what the person will read aloud "
+          "and record. Splitting the recording later uses it for the exact words. In the person's language.",
+          {"path": _PATH, "text": _S}, ["path", "text"]),
     _tool("set_character", "Add a character or change one (only the fields given change).",
           {"path": _PATH, "key": {"type": "string", "description": "short lowercase English id, e.g. romi"},
            "name": _S, "description": {"type": "string", "description": "looks only, English"},
@@ -380,6 +394,15 @@ class Assistant:
         styles[key] = {**{"name": key.replace("_", " ").title(), "images": []}, **styles.get(key, {}), **style}
         b = self.app.save_bible(path, {"styles": {key: styles[key]}}, partial=True)
         return {"ok": True, "styles": sorted(b["styles"])}
+
+    def t_choose_video_model(self, path: str, backend: str) -> dict:
+        ep = self.app.choose_backend(path, backend)
+        return {"ok": True, "video_model": ep["backend"], "note": "price_episode shows what it costs with this model"}
+
+    def t_set_script(self, path: str, text: str) -> dict:
+        self.app.save_script(path, text)
+        lines = [l for l in (text or "").splitlines() if l.strip()]
+        return {"ok": True, "lines": len(lines), "note": "each line usually becomes one shot after splitting"}
 
     def t_choose_style(self, path: str, key: str = "") -> dict:
         ep = self.app.choose_style(path, key)
