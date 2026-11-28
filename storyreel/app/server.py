@@ -218,6 +218,7 @@ def make_handler(app: App, token: str, password: str | None = None):
                 "/api/assistant/reset": lambda: app.assistant_reset(),
                 "/api/git/save": lambda: app.git_save(body.get("path"), body.get("message", ""), bool(body.get("force"))),
                 "/api/episode-style": lambda: app.choose_style(body.get("path"), body.get("style", "")),
+                "/api/episode-backend": lambda: app.choose_backend(body.get("path"), body.get("backend", "")),
                 "/api/restart": lambda: restart(app),
                 "/api/stop": lambda: app.stop(body.get("id", "")),
                 "/api/edit-folder": lambda: app.show_edit_folder(body.get("path"), body.get("resolution"),

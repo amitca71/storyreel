@@ -35,7 +35,7 @@ DEFAULTS: dict[str, Any] = {
     # A shot can choose others with `pictures:`.
     "character_pictures": "main",
     "wan": {
-        "backend": "alibaba",  # "alibaba" or "fake" (free local placeholder videos)
+        "backend": "alibaba",  # "alibaba", "fal", "kling", "google", or "fake" (free local placeholder videos)
         "region": "",
         "workspace_id": "",
         "base_url": "",
@@ -49,6 +49,10 @@ DEFAULTS: dict[str, Any] = {
         "watermark": False,
         "negative_prompt": "",
         "duration_pad": 0.0,
+        # The other video services: keys are saved in Settings (FAL_KEY, KLING_API_KEY, GEMINI_API_KEY).
+        "fal": {"model": "kling/v4/reference-to-video"},  # or bytedance/seedance-2.5/reference-to-video, ...
+        "kling": {"endpoint": "omni-video/kling-4.0", "base_url": "https://api-singapore.klingai.com"},
+        "google": {"model": "gemini-omni-1.2-flash"},
     },
     "passes": {
         "draft": {"resolution": "480P", "takes": 1},
@@ -384,13 +388,29 @@ class Project:
             raise ProjectError(f"unknown pass '{pass_name}' (defined: {', '.join(passes)})")
         return passes[pass_name]
 
-    def price_per_second(self, resolution: str) -> float:
+    def price_per_second(self, resolution: str, backend: str | None = None) -> float:
         pricing = self.config["pricing"]
+        backend = backend or self.config["wan"].get("backend", "alibaba")
+        if backend not in ("alibaba", "fake"):  # another service: its own prices, in its own currency
+            from .wan import default_price
+
+            own = (pricing.get("by_backend") or {}).get(backend) or {}
+            price = own.get(resolution, default_price(self.config["wan"], backend, resolution))
+            if price is None:
+                raise ProjectError(f"no price for {backend} at {resolution}: set pricing.by_backend.{backend}."
+                                   f"{resolution} in {PROJECT_FILE} or the series file")
+            return float(price)
         regional = (pricing.get("by_region") or {}).get(self.config["wan"].get("region") or "", {})
         price = regional.get(resolution, pricing.get(resolution))
         if price is None:
             raise ProjectError(f"no price for resolution {resolution} under `pricing` in {PROJECT_FILE}")
         return float(price)
+
+    def currency(self, backend: str | None = None) -> str:
+        backend = backend or self.config["wan"].get("backend", "alibaba")
+        if backend not in ("alibaba", "fake"):
+            return ((self.config["pricing"].get("by_backend") or {}).get(backend) or {}).get("currency", "USD")
+        return self.config["pricing"].get("currency", "")
 
     def _validate(self) -> None:
         chars, locs = self.config["characters"], self.config["locations"]

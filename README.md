@@ -220,6 +220,37 @@ name.
    exporting again (if it still shows the old picture: right-click the clip in the Media Pool ›
    Relink). **Show the DaVinci folder** opens it in Finder.
 
+## Other video models
+
+Wan on Alibaba Model Studio is the default. An episode can use another video model instead:
+choose it in **Video model** at the top of the episode's page (or `wan.backend` in `series.yaml` or
+`project.yaml`, or `--backend` on the command line). Each model keeps its own videos and picks, so
+you can draft the same shots in two models, compare them in Review, and switch back for free. The
+price shown before rendering is that model's, in its own currency.
+
+| Video model | `wan.backend` | Key (home page › Settings) | What it uses |
+|---|---|---|---|
+| Wan on Model Studio | `alibaba` | `DASHSCOPE_API_KEY` | everything Storyreel sends |
+| fal.ai | `fal` | `FAL_KEY` | one key for many models; `wan.fal.model` picks one: `kling/v4/reference-to-video` (default), `bytedance/seedance-2.5/reference-to-video`, `google/gemini-omni-flash/v1.1/reference-to-video` |
+| Kling AI (direct) | `kling` | `KLING_API_KEY` (the new API key, not the old access/secret pair) | `wan.kling.endpoint`, default `omni-video/kling-4.0` |
+| Google Gemini Omni Flash | `google` | `GEMINI_API_KEY` | `wan.google.model`, default `gemini-omni-1.2-flash` |
+
+What changes with another model:
+- **Reference pictures** go as that model's references (Kling and fal's Kling bind them in the
+  prompt as @image_1, @image_2…). First and last frames are used where the model has them.
+- **No negative prompt field** in these models: what must not appear is added to the prompt as
+  "Avoid: …". **Seeds** only work on Seedance; elsewhere a final pass is a new take.
+- **Lengths and sizes** follow each model's limits: Kling 3–30 s at 720p/1080p (a 480P draft is made
+  at 720p), Seedance 4–30 s, Gemini Omni up to 10–15 s and 360p for drafts; the ratio falls back to
+  the model's automatic one when it doesn't have yours.
+- **Sound:** Kling and Gemini Omni make sound with the video; your narration still goes on the timeline.
+- **Prices** are the services' list prices in USD per second (Kling direct: fal's price for the same
+  model, since Kling's own list isn't public). Set your own under `pricing.by_backend`, e.g.
+  `pricing: {by_backend: {kling: {currency: USD, 720P: 0.14, 1080P: 0.21}}}`.
+- **Google's Veo** previews in the Gemini API were shut down in October 2026; Gemini Omni Flash is
+  Google's video model there now. Its answers arrive in one long request, so a Google video that is
+  still being made when Storyreel stops can't be collected later.
+
 ## Tips that save money and retakes
 
 - **Write each shot like a director.** Who is in the foreground and who is behind, how they feel,

@@ -21,7 +21,8 @@ def isolated_home(tmp_path_factory, monkeypatch):
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
     for key in ("DASHSCOPE_API_KEY", "WAN_WORKSPACE_ID", "WAN_REGION", "OPENAI_API_KEY", "OPENAI_BASE_URL",
-                "STORYREEL_LLM_PROVIDER", "STORYREEL_LLM_MODEL", "STORYREEL_WORKSPACE", "STORYREEL_IMAGE_MODEL"):
+                "STORYREEL_LLM_PROVIDER", "STORYREEL_LLM_MODEL", "STORYREEL_WORKSPACE", "STORYREEL_IMAGE_MODEL",
+                "FAL_KEY", "KLING_API_KEY", "GEMINI_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     yield home
     os.environ.clear()

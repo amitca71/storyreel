@@ -143,7 +143,7 @@ def _renderer(args, project: Project):
 
     return Renderer(
         project, args.pass_name, takes=args.takes, shot_ids=_ids(args.shots),
-        backend="fake" if args.fake else None, budget=args.budget,
+        backend=_backend(args), budget=args.budget,
         resolution=args.resolution, ratio=args.ratio,
     )
 
@@ -274,7 +274,7 @@ def cmd_shot(args) -> None:
     project.save_shots()
 
     for shot in new:
-        req = build_request(project, shot, args.pass_name, 1, backend="fake" if args.fake else None)
+        req = build_request(project, shot, args.pass_name, 1, backend=_backend(args))
         print(f"\n── {shot.id} ({shot.duration:.1f}s, {req.mode} mode, {len(req.images)} reference image(s)) ──\n{req.prompt}")
     ids = ",".join(s.id for s in new)
     print(f"\nsaved to {SHOTS_FILE}. To change it, edit the shot there and run `storyreel render --shots {ids}`.")
@@ -282,7 +282,7 @@ def cmd_shot(args) -> None:
         return
     print()
     renderer = Renderer(project, args.pass_name, takes=args.takes, shot_ids=[s.id for s in new],
-                        backend="fake" if args.fake else None, budget=args.budget)
+                        backend=_backend(args), budget=args.budget)
     _confirm_and_run(renderer, args.yes)
 
 
@@ -355,10 +355,10 @@ def cmd_status(args) -> None:
         if j.get("status") == "SUCCEEDED":
             k = (j.get("pass", "?"), j.get("backend", "?"))
             totals[k] = totals.get(k, 0) + float(j.get("cost") or 0)
-    cur = project.config["pricing"].get("currency", "")
     print("\n* = picked by you; otherwise take 1 is used. Takes of earlier versions of a shot aren't counted.")
     for (p, b), v in sorted(totals.items()):
-        print(f"spent on {p}: {v:.2f} {cur}" + (" (simulated)" if b == "fake" else ""))
+        cur = project.currency(b if b != "?" else None)
+        print(f"spent on {p} ({b}): {v:.2f} {cur}" + (" (simulated)" if b == "fake" else ""))
 
 
 def cmd_show(args) -> None:
@@ -539,6 +539,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--budget", type=float, help="spending cap for this run")
     s.add_argument("--no-render", action="store_true", help="only write the prompt, don't generate")
     s.add_argument("--fake", action="store_true", help="free local placeholder clips instead of Wan")
+    s.add_argument("--backend", choices=["alibaba", "fal", "kling", "google", "fake"],
+                   help="video service (default: wan.backend in the series or project file)")
     s.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
     s.set_defaults(func=cmd_shot)
 
@@ -574,6 +576,8 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--shots", help="comma-separated shot ids (default: all)")
         s.add_argument("--budget", type=float, help="spending cap for this run (overrides budget.max_per_run)")
         s.add_argument("--fake", action="store_true", help="free local placeholder clips instead of Wan")
+        s.add_argument("--backend", choices=["alibaba", "fal", "kling", "google", "fake"],
+                       help="video service for this run (default: wan.backend in the series or project file)")
         _format_args(s)
         if name == "plan":
             s.add_argument("--prompts", action="store_true", help="also print the exact text sent to Wan for each shot")
@@ -629,6 +633,11 @@ def build_parser() -> argparse.ArgumentParser:
     _format_args(s)
     s.set_defaults(func=cmd_movie)
     return p
+
+
+def _backend(args) -> str | None:
+    """The video service a command uses: --fake, else --backend, else the project's wan.backend."""
+    return "fake" if getattr(args, "fake", False) else getattr(args, "backend", None)
 
 
 def main(argv: list[str] | None = None) -> int:

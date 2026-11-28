@@ -107,8 +107,8 @@ class Renderer:
         self.shots = self._select(shot_ids)
         limit = project.config["budget"].get("max_per_run", 0) if budget is None else budget
         self.budget = Budget(limit)
-        self.price = project.price_per_second(self.resolution)
-        self.currency = project.config["pricing"].get("currency", "")
+        self.price = project.price_per_second(self.resolution, self.backend)
+        self.currency = project.currency(self.backend)
         self._log_lock = threading.Lock()
         self._log = log
         self.results: dict[str, list[dict | None]] = {}

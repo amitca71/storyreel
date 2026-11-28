@@ -23,12 +23,19 @@ from ..workspace import (REGIONS, SERIES_FILE, backup, create_episode, create_se
                          load_yaml, masked, merge_into, read_settings, save_settings, save_yaml, update_into)
 
 SCRIPT_FILE = "script.txt"  # the text read in the episode's recording
+VIDEO_KEYS = {"FAL_KEY": "fal.ai", "KLING_API_KEY": "Kling AI", "GEMINI_API_KEY": "Google Gemini"}
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 AUDIO_TYPES = {".wav", ".m4a", ".mp3", ".aac", ".flac", ".srt", ".vtt"}
 
 
 class AppError(Exception):
     """A problem to show the person using the app, in plain words."""
+
+
+def _backends() -> dict[str, str]:
+    from ..wan import BACKENDS
+
+    return dict(BACKENDS)
 
 
 def _slug(name: str) -> str:
@@ -115,7 +122,8 @@ class App:
         return {"key": masked(s.get("DASHSCOPE_API_KEY", "")), "workspace_id": s.get("WAN_WORKSPACE_ID", ""),
                 "region": s.get("WAN_REGION", ""), "llm_provider": llm["provider"], "llm_model": llm["model"],
                 "openai_key": masked(s.get("OPENAI_API_KEY", "")), "llm_providers": ai.LLM_PROVIDERS,
-                "llm_models": ai.LLM_MODELS, "picture_price": ai.IMAGE_PRICE_USD}
+                "llm_models": ai.LLM_MODELS, "picture_price": ai.IMAGE_PRICE_USD,
+                "video_keys": {k: masked(s.get(k, "")) for k in VIDEO_KEYS}}
 
     def save_settings(self, data: dict) -> dict:
         from .. import ai
@@ -128,7 +136,8 @@ class App:
             raise AppError(f"unknown writing AI {provider}")
         save_settings({"DASHSCOPE_API_KEY": data.get("key", ""), "WAN_WORKSPACE_ID": data.get("workspace_id", ""),
                        "WAN_REGION": region, "STORYREEL_LLM_PROVIDER": provider,
-                       "STORYREEL_LLM_MODEL": data.get("llm_model", ""), "OPENAI_API_KEY": data.get("openai_key", "")})
+                       "STORYREEL_LLM_MODEL": data.get("llm_model", ""), "OPENAI_API_KEY": data.get("openai_key", ""),
+                       **{k: (data.get("video_keys") or {}).get(k, "") for k in VIDEO_KEYS}})
         return self.settings()
 
     def test_llm(self) -> dict:
@@ -263,6 +272,28 @@ class App:
             data["use_style"] = key
         else:
             data.pop("use_style", None)
+        save_yaml(file, data)
+        return self.episode(path)
+
+    def choose_backend(self, path: str, backend: str) -> dict:
+        """An episode's video service (wan.backend in its project.yaml); "" goes back to the series'.
+        Each service's videos are kept apart, so switching back brings its takes and picks back."""
+        from ..wan import BACKENDS
+
+        p = self.project(path, strict=False)
+        file = p.root / PROJECT_FILE
+        data = load_yaml(file) or {}
+        if backend and backend not in BACKENDS:
+            raise AppError(f"unknown video service {backend}")
+        wan = data.get("wan") or {}
+        if backend:
+            wan["backend"] = backend
+        else:
+            wan.pop("backend", None)
+        if wan:
+            data["wan"] = wan
+        else:
+            data.pop("wan", None)
         save_yaml(file, data)
         return self.episode(path)
 
@@ -437,7 +468,8 @@ class App:
                 "camera_options": CAMERA, "running": self.running(p), "script": self._script(p),
                 "shots": [s.to_dict() for s in p.shots], "passes": list(p.config["passes"]),
                 "styles": {k: (v.get("name") or k) for k, v in (p.config.get("styles") or {}).items() if isinstance(v, dict)},
-                "use_style": p.style_name or "", "problems": p.problems}
+                "use_style": p.style_name or "", "problems": p.problems,
+                "backend": p.config["wan"].get("backend", "alibaba"), "backends": _backends()}
 
     def save_shots(self, path: str, shots: list[dict]) -> dict:
         p = self.project(path, strict=False)  # saving is how a shot with a problem gets fixed

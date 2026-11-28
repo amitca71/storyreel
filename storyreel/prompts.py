@@ -470,9 +470,12 @@ def build_request(
         },
     }
     backend = backend or wan.get("backend", "alibaba")
-    key = hashlib.sha256(
-        json.dumps({"backend": backend, "body": body}, sort_keys=True).encode()
-    ).hexdigest()
+    fingerprint: dict = {"backend": backend, "body": body}
+    from .wan import backend_model
+
+    if backend_model(wan, backend):  # another service's model makes another video
+        fingerprint["model"] = backend_model(wan, backend)
+    key = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
     return Request(
         shot_id=shot.id,
         pass_name=pass_name,

@@ -139,6 +139,11 @@ async function home(q = {}) {
         </div>
         <div id="oa" ${s.llm_provider === "openai" ? "" : "hidden"}><label for="oakey">OpenAI API key ${s.openai_key ? `<span class="ok">(saved: ${esc(s.openai_key)})</span>` : ""}</label>
           <input id="oakey" type="password" autocomplete="off" placeholder="${s.openai_key ? "leave empty to keep it" : "sk-…"}"></div>
+        <h2 style="margin-top:20px">Other video models</h2>
+        <p class="muted small">Optional. Wan on Model Studio stays the default; an episode can use one of these instead (<b>Video model</b> at the top of its page). Each needs its own account and key.</p>
+        <div class="two">${Object.entries({ FAL_KEY: "fal.ai key (Kling, Seedance, Gemini Omni and more)", KLING_API_KEY: "Kling AI API key", GEMINI_API_KEY: "Google Gemini API key" }).map(([k, label]) => `
+          <div><label for="vk-${k}">${label} ${(s.video_keys || {})[k] ? `<span class="ok">(saved: ${esc(s.video_keys[k])})</span>` : ""}</label>
+            <input id="vk-${k}" data-video-key="${k}" type="password" autocomplete="off" placeholder="${(s.video_keys || {})[k] ? "leave empty to keep it" : "not set"}"></div>`).join("")}</div>
         <div class="row" style="margin-top:12px"><button class="primary" type="submit">Save settings</button>
           <button type="button" id="llm-test">Test the writing AI</button><span class="small muted" id="llm-out"></span></div>
       </form>
@@ -177,7 +182,8 @@ async function home(q = {}) {
   fillModels();
   llmp.onchange = () => { fillModels(); llmm.value = (s.llm_models[llmp.value] || [""])[0]; document.getElementById("oa").hidden = llmp.value !== "openai"; };
   const saveSettings = () => api("POST", "/api/settings", { key: document.getElementById("key").value, workspace_id: document.getElementById("wsid").value,
-    region: document.getElementById("region").value, llm_provider: llmp.value, llm_model: llmm.value, openai_key: document.getElementById("oakey").value });
+    region: document.getElementById("region").value, llm_provider: llmp.value, llm_model: llmm.value, openai_key: document.getElementById("oakey").value,
+    video_keys: Object.fromEntries([...document.querySelectorAll("[data-video-key]")].map((i) => [i.dataset.videoKey, i.value])) });
   document.getElementById("settings").onsubmit = async (ev) => {
     ev.preventDefault();
     try { await saveSettings(); toast("Settings saved"); home(); } catch (e) { fail(e); }
@@ -392,11 +398,19 @@ async function episode(q) {
     ${Object.keys(ep.styles || {}).length ? `<div class="row small" style="margin-bottom:12px"><label for="ep-style" style="margin:0">Style of this episode</label>
       <select id="ep-style" style="width:auto"><option value="">The series' default</option>${Object.entries(ep.styles).map(([k, n]) => `<option value="${esc(k)}" ${ep.use_style === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
       <span class="muted">Each style keeps its own videos and picks: try one, compare in Review, switch back.</span></div>` : ""}
+    <div class="row small" style="margin-bottom:12px"><label for="ep-backend" style="margin:0">Video model</label>
+      <select id="ep-backend" style="width:auto">${Object.entries(ep.backends || {}).map(([k, n]) => `<option value="${esc(k)}" ${ep.backend === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      <span class="muted">Each model keeps its own videos and picks, and its own prices (shown before you render). Keys go in Settings on the home page.</span></div>
     ${(ep.problems || []).length ? `<section class="card" role="alert"><h2 class="warn">Some shots name what the series doesn't have</h2>
       <ul class="small">${ep.problems.map((pr) => `<li>${esc(pr)}</li>`).join("")}</ul>
       <p class="small muted">Add the missing character or place${ep.series ? ` in <a href="#/bible?path=${encodeURIComponent(ep.series)}">the series' characters, places and style</a>` : ""}, or change those shots below and Save. Videos can be made again once this is fixed.</p></section>` : ""}
     <div class="tabs" role="navigation">${link("shots", "1 · Narration and shots")}${link("render", "2 · Price and render")}${link("review", "3 · Review")}${link("export", "4 · Export")}</div>
     ${fmtBar}<div id="pane"></div>`;
+  const epBackend = document.getElementById("ep-backend");
+  if (epBackend) epBackend.onchange = async () => {
+    try { await api("POST", "/api/episode-backend", { path: q.path, backend: epBackend.value }); toast("Video model changed"); render(); }
+    catch (e) { fail(e); }
+  };
   const epStyle = document.getElementById("ep-style");
   if (epStyle) epStyle.onchange = async () => {
     try { await api("POST", "/api/episode-style", { path: q.path, style: epStyle.value }); toast("Style changed"); render(); }
