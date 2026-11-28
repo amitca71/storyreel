@@ -597,7 +597,7 @@ class App:
             running = self._busy.get(key)
             if running and self.jobs[running].status == "running":
                 what = {"split": "splitting the recording into shots", "render": "making videos",
-                        "movie": "making the video file"}
+                        "movie": "making the video file", "comic": "drawing comic panels"}
                 raise AppError(f"this episode is busy {what.get(self.jobs[running].kind, 'working')}: "
                                "wait until it finishes")
             job = Job(kind)
@@ -630,6 +630,68 @@ class App:
         except (ProjectError, RuntimeError) as e:
             raise AppError(str(e)) from e
         return {"changed": done, **self.episode(path)}
+
+    # -- comics mode ---------------------------------------------------------------
+    def comic(self, path: str) -> dict:
+        """The episode as a comic: its panels (one per shot), what drawing the missing ones costs,
+        and the comic page once there is one."""
+        from ..comic import Comic
+
+        p = self.project(path)
+        c = Comic(p)
+        try:
+            plan = c.plan()
+        except ProjectError as e:
+            raise AppError(str(e)) from e
+        state = c.state()
+        panels = [{"id": s.id, "text": s.text, "instruction": s.instruction,
+                   "file": str(c.panel_file(s)) if c.panel_file(s).exists() else None,
+                   "redraw": s.id in plan["draw"] and s.id in state}
+                  for s in c.shots()]
+        page = c.folder / "comic.html"
+        return {**plan, "panels_list": panels, "page": str(page) if page.exists() else None,
+                "running": self.running(p)}
+
+    def draw_comic(self, path: str, shots: list[str] | None = None, again: bool = False) -> dict:
+        """Draws the comic's panels that are missing or changed (or `shots` again): about $0.03 each.
+        The app shows the price first and starts this only after the person's yes."""
+        from .. import ai
+        from ..comic import Comic
+
+        p = self.project(path)
+        c = Comic(p)
+        plan = c.plan(shots or None, again)
+        if not plan["draw"]:
+            raise AppError("every panel is already drawn: change a shot, or ask for some again")
+        job = self._start(p, "comic")
+        job.log(f"Drawing {len(plan['draw'])} panel(s), about {plan['total']:.2f} USD "
+                f"({ai.IMAGE_PRICE_USD:.2f} each)…")
+
+        def run() -> None:
+            try:
+                out = c.draw(shots or None, again, log=job.log)
+                job.result = out
+                if out["failed"]:
+                    job.log(f"{len(out['failed'])} panel(s) weren't drawn: {', '.join(out['failed'])}. "
+                            "Refused ones aren't charged; reword their shot and draw them again.")
+                job.log(f"Done: {len(out['made'])} panel(s), {out['spent']:.2f} USD.")
+                job.status = "done"
+            except Exception as e:
+                job.log(f"error: {e}")
+                job.status = "error"
+
+        threading.Thread(target=run, daemon=True).start()
+        return job.as_dict()
+
+    def comic_page(self, path: str) -> dict:
+        """Builds the comic page again from the panels there are (e.g. after changing the narration)."""
+        from ..comic import Comic
+
+        try:
+            page = Comic(self.project(path)).build_page()
+        except ProjectError as e:
+            raise AppError(str(e)) from e
+        return {"page": str(page)}
 
     # -- price and render --------------------------------------------------------
     def plan(self, path: str, pass_name: str = "draft", shots: list[str] | None = None, takes: int | None = None,

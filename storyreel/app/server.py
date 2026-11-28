@@ -106,6 +106,7 @@ def make_handler(app: App, token: str, password: str | None = None):
                 "/api/job": lambda: app.job(q.get("id", ""), int(q.get("since", 0))),
                 "/api/takes": lambda: app.takes(q.get("path"), q.get("pass", "draft"), q.get("resolution"), q.get("ratio")),
                 "/api/story": lambda: app.story(q.get("path")),
+                "/api/comic": lambda: app.comic(q.get("path")),
                 "/api/assistant": lambda: app.assistant_history(),
                 "/api/git": lambda: app.git_status(q.get("path")),
             }
@@ -218,6 +219,9 @@ def make_handler(app: App, token: str, password: str | None = None):
                 "/api/assistant/reset": lambda: app.assistant_reset(),
                 "/api/git/save": lambda: app.git_save(body.get("path"), body.get("message", ""), bool(body.get("force"))),
                 "/api/episode-style": lambda: app.choose_style(body.get("path"), body.get("style", "")),
+                "/api/comic-draw": lambda: app.draw_comic(body.get("path"), body.get("shots") or None,
+                                                          bool(body.get("again"))),
+                "/api/comic-page": lambda: app.comic_page(body.get("path")),
                 "/api/episode-backend": lambda: app.choose_backend(body.get("path"), body.get("backend", "")),
                 "/api/restart": lambda: restart(app),
                 "/api/stop": lambda: app.stop(body.get("id", "")),

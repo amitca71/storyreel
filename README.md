@@ -225,6 +225,19 @@ name.
    exporting again (if it still shows the old picture: right-click the clip in the Media Pool ›
    Relink). **Show the DaVinci folder** opens it in Finder.
 
+## Comics mode
+
+An episode can also become a comic book. Open its **Comic** tab: each shot is drawn as one panel
+(about $0.03 a panel, against a few dollars for videos), from the shot's action, with the
+characters' main pictures, the place and the style frames as references, so the cast stays the same
+from panel to panel. The narration of each shot is its caption, set by Storyreel in your language
+(image models write Hebrew and other scripts badly), so the panels themselves have no text.
+**Open the comic** shows the pages; **Print › Save as PDF** in the browser makes the PDF. A changed
+shot is drawn again, the others are kept; **Draw again** redraws one panel. Shots that use your own
+photo or video get no panel. On the command line: `storyreel -p <episode> comic` (it shows the price
+and asks first; `--plan` only shows it). The assistant can offer it too, with the price and an
+Approve button.
+
 ## Other video models
 
 Wan on Alibaba Model Studio is the default. An episode can use another video model instead:

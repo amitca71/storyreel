@@ -412,7 +412,7 @@ async function episode(q) {
     ${(ep.problems || []).length ? `<section class="card" role="alert"><h2 class="warn">Some shots name what the series doesn't have</h2>
       <ul class="small">${ep.problems.map((pr) => `<li>${esc(pr)}</li>`).join("")}</ul>
       <p class="small muted">Add the missing character or place${ep.series ? ` in <a href="#/bible?path=${encodeURIComponent(ep.series)}">the series' characters, places and style</a>` : ""}, or change those shots below and Save. Videos can be made again once this is fixed.</p></section>` : ""}
-    <div class="tabs" role="navigation">${link("shots", "1 · Narration and shots")}${link("render", "2 · Price and render")}${link("review", "3 · Review")}${link("export", "4 · Export")}</div>
+    <div class="tabs" role="navigation">${link("shots", "1 · Narration and shots")}${link("render", "2 · Price and render")}${link("review", "3 · Review")}${link("export", "4 · Export")}${link("comic", "Comic")}</div>
     ${fmtBar}<div id="pane"></div>`;
   const epBackend = document.getElementById("ep-backend");
   if (epBackend) epBackend.onchange = async () => {
@@ -436,6 +436,7 @@ async function episode(q) {
   if (tab === "render") return renderPane(pane, ep, q);
   if (tab === "review") return reviewPane(pane, ep, q);
   if (tab === "export") return exportPane(pane, ep, q);
+  if (tab === "comic") return comicPane(pane, ep, q);
 }
 
 function shotsPane(pane, ep, q) {
@@ -832,6 +833,46 @@ async function reviewPane(pane, ep, q) {
   pane.querySelectorAll("[data-keep]").forEach((b) => (b.onclick = async () => {
     try { await api("POST", "/api/keep", { path: q.path, shots: [b.dataset.keep], ...q.fmt }); reviewPane(pane, ep, q); } catch (e) { fail(e); }
   }));
+}
+
+// -- comics mode: the episode as a comic book, one drawn panel per shot --------------------------
+async function comicPane(pane, ep, q) {
+  const c = await api("GET", "/api/comic?path=" + encodeURIComponent(q.path));
+  const drawn = c.panels_list.filter((p) => p.file).length;
+  pane.innerHTML = `<section class="card">
+      <h2>The episode as a comic book</h2>
+      <p class="small muted">Each shot becomes one drawn panel, from its action, with the characters' main pictures, the place and the style frames as references, so the cast stays the same. The narration of the shot is its caption, set by Storyreel (models write Hebrew badly), so no text is drawn in the pictures. About $${fmt(c.price_each)} a panel; a refused panel isn't charged.</p>
+      <p>${drawn} of ${c.panels} panels drawn. ${c.draw.length ? `<b>${c.draw.length}</b> to draw (new or changed shots): about <b>${fmt(c.total)} USD</b>.` : "All panels are up to date."}</p>
+      <div class="row">
+        ${c.draw.length ? `<button class="primary" id="comic-draw">Draw ${c.draw.length} panel(s) for about ${fmt(c.total)} USD</button>` : ""}
+        ${c.page ? `<a class="button" href="${media(c.page)}" target="_blank" rel="noopener">Open the comic (Print › Save as PDF)</a>` : ""}
+        ${drawn ? `<button id="comic-page">Update the captions</button>` : ""}
+        <span class="small muted" id="comic-out"></span></div>
+    </section>
+    <div class="grid">${c.panels_list.map((p) => `<section class="card">
+      <div class="row" style="justify-content:space-between"><b>${esc(p.id)}</b>
+        ${p.file ? `<button type="button" class="small" data-again="${esc(p.id)}">Draw again (~$${fmt(c.price_each)})</button>` : '<span class="muted small">not drawn yet</span>'}</div>
+      ${p.file ? `<img src="${media(p.file)}" alt="panel ${esc(p.id)}" style="width:100%;border:2px solid #111;margin-top:6px">` : ""}
+      ${p.redraw ? '<p class="small warn">The shot changed since this was drawn.</p>' : ""}
+      <p class="small" dir="auto">${esc(p.text || p.instruction || "")}</p></section>`).join("")}</div>`;
+  const out = document.getElementById("comic-out");
+  const draw = async (body, price) => {
+    if (!confirm(`Draw ${price.n} panel(s) for about ${fmt(price.total)} USD? This is charged to your Model Studio account.`)) return;
+    try {
+      const job = await api("POST", "/api/comic-draw", { path: q.path, ...body });
+      out.textContent = "drawing…";
+      const done = await waitJob(job.id, (l) => (out.textContent = l));
+      toast(done.status === "done" ? "Panels drawn" : "Some panels weren't drawn: see the message");
+      comicPane(pane, ep, q);
+    } catch (e) { fail(e); }
+  };
+  const all = document.getElementById("comic-draw");
+  if (all) all.onclick = () => draw({}, { n: c.draw.length, total: c.total });
+  pane.querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => draw({ shots: [b.dataset.again], again: true }, { n: 1, total: c.price_each })));
+  const pg = document.getElementById("comic-page");
+  if (pg) pg.onclick = async () => {
+    try { await api("POST", "/api/comic-page", { path: q.path }); toast("Comic page updated"); comicPane(pane, ep, q); } catch (e) { fail(e); }
+  };
 }
 
 function exportPane(pane, ep, q) {

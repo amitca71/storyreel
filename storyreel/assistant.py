@@ -95,6 +95,8 @@ The job, in order (skip what is already done; use overview/get_bible/get_episode
    Never say a video is being made unless the person approved it.
 8. After the videos: the person watches the takes and picks the best in the episode's Review tab;
    export_episode then makes the DaVinci timeline (Export tab: download).
+9. A comic instead of (or besides) a film: propose_comic draws one panel per shot from the same shots,
+   with the narration as captions; much cheaper than videos. The Comic tab opens the page to print.
 
 Keep it moving: after each step, say what's next in one sentence."""
 
@@ -185,6 +187,12 @@ TOOLS = [
     _tool("propose_render", "Ask the person to approve making videos; they see the price and a button.",
           {"path": _PATH, "pass": {"type": "string", "enum": ["draft", "final"]},
            "shots": {"type": "array", "items": _S, "description": "only these shots; empty = all that need it"}},
+          ["path"]),
+    _tool("propose_comic", "Ask the person to approve drawing the episode as a comic book: one panel per shot "
+          "(~$0.03 each), with the characters' pictures as references and the narration as captions. They see "
+          "the price and a button; the comic page then opens from the episode's Comic tab and prints to PDF.",
+          {"path": _PATH, "shots": {"type": "array", "items": _S,
+                                    "description": "only these shots, drawn again; empty = all new or changed"}},
           ["path"]),
     _tool("suggest_picture", "Ask the person to approve drawing a picture of a character or place (~$0.03), "
           "in the series' style, or in `style` (another of its styles, e.g. the realistic one an episode uses).",
@@ -323,6 +331,8 @@ class Assistant:
             raise ProjectError("that was already done")
         if p["kind"] == "render":
             job = self.app.render(p["path"], p["pass"], p.get("shots") or None)
+        elif p["kind"] == "comic":
+            job = self.app.draw_comic(p["path"], p.get("shots") or None, again=bool(p.get("shots")))
         elif p["kind"] == "edit":
             job = self.app.edit_picture(p["path"], p["target"], p["key"], p["picture"], p["change"])
         else:
@@ -603,6 +613,19 @@ class Assistant:
         proposal = {"id": uuid.uuid4().hex[:10], "kind": "render", "path": str(self.app.resolve(path)),
                     "pass": pass_name, "shots": shots or [], "title": title, "total": price["total"], "videos": n,
                     "currency": price["currency"], "status": "waiting"}
+        return {"ok": True, "shown_to_person": title, "note": "they see an Approve button; wait for them"}, proposal
+
+    def t_propose_comic(self, path: str, shots: list[str] | None = None) -> tuple[dict, dict | None]:
+        from .comic import Comic
+
+        plan = Comic(self.app.project(path)).plan(shots or None, again=bool(shots))
+        n = len(plan["draw"])
+        if not n:
+            return {"ok": False, "note": "every panel is already drawn and up to date"}, None
+        title = f"draw {n} comic panel{'' if n == 1 else 's'} for {self.app.episode(path)['title']}: about ${plan['total']:.2f}"
+        proposal = {"id": uuid.uuid4().hex[:10], "kind": "comic", "path": str(self.app.resolve(path)),
+                    "shots": shots or [], "title": title, "total": plan["total"], "videos": n,
+                    "currency": "USD", "status": "waiting"}
         return {"ok": True, "shown_to_person": title, "note": "they see an Approve button; wait for them"}, proposal
 
     def t_suggest_picture(self, path: str, kind: str, key: str, style: str | None = None) -> tuple[dict, dict | None]:

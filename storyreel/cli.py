@@ -488,6 +488,25 @@ def cmd_export(args) -> None:
     print(f"wrote {out}\nIn DaVinci Resolve: File > Import > Timeline… and pick this file.")
 
 
+def cmd_comic(args) -> None:
+    """The episode as a comic book: one drawn panel per shot, captions from the narration, a page to print."""
+    from .comic import Comic
+
+    project = Project(args.project)
+    comic = Comic(project)
+    shots = [x.strip() for x in args.shots.split(",")] if args.shots else None
+    plan = comic.plan(shots, args.again)
+    print(f"{len(plan['kept'])} panel(s) up to date, {len(plan['draw'])} to draw: about {plan['total']:.2f} USD")
+    if plan["draw"] and not args.plan:
+        if not (args.yes or ask_yes(f"Draw {len(plan['draw'])} panel(s) for about {plan['total']:.2f} USD? [y/N] ")):
+            print("nothing drawn")
+            return
+        out = comic.draw(shots, args.again, log=print)
+        print(f"{len(out['made'])} drawn, {len(out['failed'])} not: {out['spent']:.2f} USD")
+    if not args.plan and any(comic.panel_file(s).exists() for s in comic.shots()):
+        print(f"wrote {comic.build_page()}  (open it in a browser; Print > Save as PDF)")
+
+
 RESOLUTIONS = ("480P", "720P", "1080P")
 RATIOS = ("16:9", "9:16", "1:1", "4:3", "3:4")
 
@@ -632,6 +651,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--subtitles", action="store_true", help="add the narration's .srt as subtitles you can switch on")
     _format_args(s)
     s.set_defaults(func=cmd_movie)
+
+    s = sub.add_parser("comic", help="the episode as a comic book: a drawn panel per shot (~$0.03 each), printable page")
+    s.add_argument("--plan", action="store_true", help="only show what would be drawn and what it costs")
+    s.add_argument("--shots", help="comma-separated shot ids (default: all that are new or changed)")
+    s.add_argument("--again", action="store_true", help="draw the named shots again even if unchanged")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
+    s.set_defaults(func=cmd_comic)
     return p
 
 
