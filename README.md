@@ -62,29 +62,13 @@ On the first visit, paste your API key, workspace ID and region into **Settings*
 **writing AI** (Qwen on the same Alibaba account, Claude, Gemini or OpenAI); **Test the writing AI** checks it.
 The **This computer** box tells you if anything else is missing.
 
-## Or use it on Hugging Face (nothing to install)
+## Run it on a server
 
-Storyreel also runs as a free [Hugging Face](https://huggingface.co) Space, in the browser. Each
-person runs their own private copy with their own Alibaba key, and logs in with a password.
-
-1. On huggingface.co: **New Space**, SDK **Gradio** (Hugging Face's free way to run Python;
-   Storyreel runs its own app in it), hardware **CPU basic (free)**, visibility **Private**.
-2. Upload the four files in [`deploy/huggingface/`](deploy/huggingface/) to it: `README.md`,
-   `app.py`, `requirements.txt` and `packages.txt` (replace the README.md the Space started with).
-3. In the Space's **Settings › Variables and secrets**, add the Secret `STORYREEL_PASSWORD` (any
-   password you choose), and if you like `DASHSCOPE_API_KEY`, `WAN_WORKSPACE_ID` and `WAN_REGION`.
-
-Where Docker Spaces are available, [`deploy/huggingface-docker/`](deploy/huggingface-docker/) has a
-Dockerfile instead.
-
-Once a Space like this exists, others make their own with **⋮ › Duplicate this Space** and their own
-Secrets. The Space's disk is wiped when it restarts, so projects come and go as .zip files: **Upload a
+To use Storyreel from a browser anywhere, run it on your own server:
+`storyreel app --host 0.0.0.0 --port 7860`. It asks for the password in the `STORYREEL_PASSWORD`
+environment variable and refuses to start without one. Projects come and go as .zip files: **Upload a
 project (.zip)** on the home page, **Download (.zip)** next to each series or episode, and **Download
-for DaVinci (.zip)** in an episode's Export tab. [`deploy/huggingface/README.md`](deploy/huggingface/README.md)
-has the details.
-
-On any other server, `storyreel app --host 0.0.0.0 --port 7860` works the same way: it asks for the
-password in the `STORYREEL_PASSWORD` environment variable and refuses to start without one.
+for DaVinci (.zip)** in an episode's Export tab.
 
 ## The assistant: make the whole film in a chat
 
@@ -116,7 +100,7 @@ and an **Approve** button: nothing is made until someone presses it, and `budget
 videos are ready, how long it has taken) and then **Ready**, or what went wrong. For children, set that budget low. The conversation is kept in
 the workspace (`.storyreel/assistant.json`); **New chat** starts over without touching the film.
 
-On a server (an Alibaba Cloud machine or a Hugging Face Space) it works the same, behind the app's
+On a server (an Alibaba Cloud machine, for example) it works the same, behind the app's
 password.
 
 ## Save to GitHub (one button)
