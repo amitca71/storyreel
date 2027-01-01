@@ -19,7 +19,7 @@ included (Alibaba's Frankfurt and US prices, October 2026).
 Open Terminal (Applications › Utilities) and paste this one line:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sapano777/storyreel/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/amitca71/storyreel/main/install.sh | sh
 ```
 
 It installs everything into `~/.storyreel` (no admin rights needed): Storyreel with transcription
@@ -43,7 +43,7 @@ Desktop icon, and Storyreel keeps your settings, films, takes and picks.
 
 From a clone of this repository, `STORYREEL_SOURCE="file://$PWD" sh install.sh` installs that copy
 instead (useful for testing changes). To try a branch before it's merged, give its download instead,
-e.g. `STORYREEL_SOURCE=https://github.com/sapano777/storyreel/archive/refs/heads/<branch>.zip`
+e.g. `STORYREEL_SOURCE=https://github.com/amitca71/storyreel/archive/refs/heads/<branch>.zip`
 in front of `sh`; the version next to the app's name shows which one is running.
 
 You also need an **Alibaba Cloud Model Studio** account: create an API key and note your
@@ -390,7 +390,7 @@ macOS's built-in `python3` (3.9) is too old. Create the environment with the new
 `python3.14 -m venv .venv`.
 
 ```bash
-git clone https://github.com/sapano777/storyreel.git
+git clone https://github.com/amitca71/storyreel.git
 cd storyreel
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
