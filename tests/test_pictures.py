@@ -81,3 +81,55 @@ def test_the_assistant_takes_the_people_out_of_a_photo_once_approved(film):
     images = load_yaml(f"{series}/series.yaml")["locations"]["shop"]["images"]
     assert len(images) == 1 and images[0].startswith("refs/locations/aisle_edited_")
     assert (Path(series) / "refs/locations/aisle.jpg").exists()  # the old photo stays in the folder
+
+
+def test_a_picture_can_skip_the_other_characters_pictures(film):
+    app, series, made = film
+    face = Path(series) / "face.png"
+    make_image(face)
+    up = app.upload(series, "character", "ramezi", "face.png", face.read_bytes())
+    app.save_bible(series, {"characters": {
+        "ramezi": {"name": "Ramezi", "description": "A stocky man in his fifties.", "images": [up["path"]]},
+        "noga": {"name": "Noga", "description": "A tall woman with a high ponytail.", "images": []}}})
+    assert wait(app, app.suggest_picture(series, "character", "noga")["id"])["status"] == "done"
+    assert made[-1]["refs"] == ["face.png"] and "NEW person" in made[-1]["prompt"]  # Ramezi's picture shows the style
+    assert wait(app, app.suggest_picture(series, "character", "noga", match_others=False)["id"])["status"] == "done"
+    assert made[-1]["refs"] == [] and "NEW person" not in made[-1]["prompt"]  # from the text alone
+
+
+def test_a_refused_picture_says_what_to_reword(film, monkeypatch):
+    app, series, made = film
+
+    def refuse(*a, **kw):
+        raise ai.ProjectError("the picture failed: Green net check failed for text: Input data may contain "
+                              "inappropriate content.")
+
+    monkeypatch.setattr(ai, "generate_picture", refuse)
+    app.save_bible(series, {"characters": {"ramezi": {
+        "name": "Ramezi", "description": "A 15-year-old girl, pens in the breast pocket.", "images": []}}})
+    job = wait(app, app.suggest_picture(series, "character", "ramezi")["id"])
+    error = [l for l in job["lines"] if l.startswith("error")][-1]
+    assert job["status"] == "error" and "nothing was charged" in error
+    assert "breast" in error and "shirt pocket" in error and "teenage student" in error
+    assert ai.picture_risks("A stocky man with a grey beard.") == []
+
+
+def test_a_character_is_drawn_from_a_photo(film):
+    app, series, made = film
+    old = Path(series) / "old.png"
+    make_image(old)
+    kept = app.upload(series, "character", "ramezi", "old.png", old.read_bytes())["path"]
+    photo = Path(series) / "me.jpg"
+    make_image(photo)
+    shot = app.upload(series, "character", "ramezi", "me.jpg", photo.read_bytes())["path"]
+    app.save_bible(series, {"characters": {"ramezi": {"name": "Ramezi", "description": "A stocky man.",
+                                                      "images": [kept, shot]}}})
+    job = wait(app, app.picture_from_photo(series, "ramezi", shot)["id"])
+    assert job["status"] == "done"
+    assert made[-1]["refs"] == ["me.jpg"] and "reference photo" in made[-1]["prompt"]
+    assert "Hand-drawn 2D" in made[-1]["prompt"] and "photorealistic" in made[-1]["negative"]
+    images = load_yaml(f"{series}/series.yaml")["characters"]["ramezi"]["images"]
+    assert images[0].startswith("refs/characters/ramezi/from_photo_") and images[1:] == [kept]  # photo left the list
+    assert (Path(series) / shot).exists()  # but stays in the folder
+    with pytest.raises(Exception):
+        app.picture_from_photo(series, "ramezi", "../../outside.jpg")
